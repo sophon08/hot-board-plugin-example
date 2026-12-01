@@ -1,7 +1,7 @@
 {
   "id": "adventure-py",
   "name": "小冒险示例（Python）",
-  "description": "与根目录 Node 插件相同的三个工具，只用 Python 标准库。主站安装本仓库时不会加载这个子目录。",
+  "description": "与根目录 Node 插件相同的四个工具，只用 Python 标准库。主站安装本仓库时不会加载这个子目录。",
   "version": "0.1.0",
   "runtime": "python",
   "entry": "server.py",
@@ -20,6 +20,11 @@
     {
       "name": "read_scene",
       "description": "按场景 id 读取一段场景文字。可用 gate（村口石门）、cave（山腰洞窟）、shrine（林间神社）。"
+    },
+    {
+      "name": "show_choices",
+      "description": "把一组可点选项交给用户。用户仍可自己打字。label 是按钮文字，value 是点下去发出的那句话；不写 value 就发 label。",
+      "card": "choice"
     }
   ]
 }

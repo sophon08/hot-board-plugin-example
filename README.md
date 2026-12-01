@@ -1,10 +1,10 @@
 # 小冒险插件示例
 
-这是 [hot-board](https://github.com/sophon08/hot-board) 的工具插件示例。站长在后台「插件」页添加本仓库，同步并通过自检、启用，再在 bot 的工具白名单里勾上「小冒险示例」，模型就能掷骰、看场景图、读场景文字。热榜检索仍是内置工具，不从插件来。
+这是 [hot-board](https://github.com/sophon08/hot-board) 的工具插件示例。站长在后台「插件」页添加本仓库，同步并通过自检、启用，再在 bot 的工具白名单里勾上「小冒险示例」，模型就能掷骰、看场景图、读场景文字，并给出可点选项。热榜检索仍是内置工具，不从插件来。
 
 主站只读**仓库根目录**的 `plugin.json`（`agent/plugins/install.ts` 用检出目录下的 `plugin.json`）。`python-example/` 是对照，安装本仓库时不会被加载。
 
-插件 id 是 `adventure`。模型看到的工具名是 `adventure__roll_dice`、`adventure__show_scene`、`adventure__read_scene`。打开存档后，主站还会加上 `adventure__save_state` 和 `adventure__load_state`。
+插件 id 是 `adventure`。模型看到的工具名是 `adventure__roll_dice`、`adventure__show_scene`、`adventure__read_scene`、`adventure__show_choices`。打开存档后，主站还会加上 `adventure__save_state` 和 `adventure__load_state`。
 
 ## 目录结构
 
@@ -28,7 +28,7 @@ LICENSE                     MIT
 {
   "id": "adventure",
   "name": "小冒险示例",
-  "description": "掷骰、按场景显示手绘图片，并朗读一小段原创场景文字。存档由主站代管。",
+  "description": "掷骰、按场景显示手绘图片、给出可点选项，并朗读一小段原创场景文字。存档由主站代管。",
   "version": "0.1.0",
   "runtime": "node",
   "entry": "server.mjs",
@@ -36,7 +36,8 @@ LICENSE                     MIT
   "tools": [
     { "name": "roll_dice", "description": "……", "card": "dice" },
     { "name": "show_scene", "description": "……", "card": "image" },
-    { "name": "read_scene", "description": "……" }
+    { "name": "read_scene", "description": "……" },
+    { "name": "show_choices", "description": "……", "card": "choice" }
   ]
 }
 ```
@@ -53,7 +54,7 @@ LICENSE                     MIT
 | `tools` | 工具声明 | 1–32 个，每项是对象 |
 | `tools[].name` | 工具本地名 | 小写字母开头，后面最多 48 位小写字母、数字、下划线，即 `^[a-z][a-z0-9_]{0,48}$`。不能与热榜工具重名，也不能叫 `save_state` 或 `load_state` |
 | `tools[].description` | 清单里的说明 | 截到 300 字。模型实际看到的说明来自进程 `tools/list` 的 `description`（同步时截到 500 字）。本示例两边写成同一句 |
-| `tools[].card` | 卡片类型 | `dice` 或 `image`，也可以不写。`read_scene` 不写，主站就不会为它画卡片 |
+| `tools[].card` | 卡片类型 | `dice`、`image` 或 `choice`，也可以不写。`read_scene` 不写，主站就不会为它画卡片 |
 
 留给热榜和主站、不能当作插件工具名的名字：`list_dates`、`list_tags`、`read_daily`、`search_items`、`read_items`、`item_history`、`read_weekly`、`open_url`、`save_state`、`load_state`、`hb_ask_choice`、`hb_request_permission`、`hb_card`。
 
@@ -87,7 +88,8 @@ LICENSE                     MIT
 {"jsonrpc":"2.0","id":2,"result":{"tools":[
   {"name":"roll_dice","description":"用安全随机掷骰。notation 例如 1d20、2d6+3。面数只接受 4、6、8、10、12、20、100。","inputSchema":{"type":"object","properties":{"notation":{"type":"string","description":"骰子表达式，如 1d20 或 2d6+3"}},"required":["notation"],"additionalProperties":false}},
   {"name":"show_scene","description":"按场景 id 显示预制图片。可用 gate（村口石门）、cave（山腰洞窟）、shrine（林间神社）。","inputSchema":{"type":"object","properties":{"scene":{"type":"string","enum":["gate","cave","shrine"],"description":"场景 id：gate、cave、shrine"}},"required":["scene"],"additionalProperties":false}},
-  {"name":"read_scene","description":"按场景 id 读取一段场景文字。可用 gate（村口石门）、cave（山腰洞窟）、shrine（林间神社）。","inputSchema":{"type":"object","properties":{"scene":{"type":"string","enum":["gate","cave","shrine"],"description":"场景 id：gate、cave、shrine"}},"required":["scene"],"additionalProperties":false}}
+  {"name":"read_scene","description":"按场景 id 读取一段场景文字。可用 gate（村口石门）、cave（山腰洞窟）、shrine（林间神社）。","inputSchema":{"type":"object","properties":{"scene":{"type":"string","enum":["gate","cave","shrine"],"description":"场景 id：gate、cave、shrine"}},"required":["scene"],"additionalProperties":false}},
+  {"name":"show_choices","description":"把一组可点选项交给用户。用户仍可自己打字。label 是按钮文字，value 是点下去发出的那句话；不写 value 就发 label。","inputSchema":{"type":"object","properties":{"prompt":{"type":"string","description":"可选提示，例如：接下来你打算做什么？"},"options":{"type":"array","description":"1–6 个选项。每项 label 必填，value 可选。","items":{"type":"object","properties":{"label":{"type":"string","description":"按钮文字，最多 80 字"},"value":{"type":"string","description":"点下去发出的用户消息，最多 200 字。不写就发 label"}},"required":["label"],"additionalProperties":false}}},"required":["options"],"additionalProperties":false}}
 ]}}
 ```
 
@@ -168,6 +170,31 @@ LICENSE                     MIT
 夜色里的村口只剩一扇石门。左灯笼灭了，右灯笼还在晃。门内左手是客栈的窗光，右手一条土路没入山脚。门槛上有一串新泥印，朝山上走。
 ```
 
+### `show_choices`（`adventure__show_choices`）
+
+问玩家下一步时返回选项卡片。这次调用不暂停智能体，玩家也可以直接打字。不要改用主站的 `hb_ask_choice`（那个会暂停一轮等选择）。
+
+| 参数 | 类型 | 说明 |
+| --- | --- | --- |
+| `prompt` | string，可选 | 按钮上方的提示。空白收成一行，最多 200 字。不写、或是空字符串，卡片里就不放 `prompt` |
+| `options` | array，必填 | 1–6 个选项。少了、多了，或不是数组，都是错误 |
+
+每个选项是对象：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `label` | string，必填 | 按钮文字。空白收成一行，最多 80 字 |
+| `value` | string，可选 | 点下去当作玩家原话发出的句子。空白收成一行，最多 200 字。不写，或收成一行后和 `label` 一样，卡片里就不带 `value`，主站点击发送 `label` |
+
+合法时文本形如：
+
+```text
+接下来你打算做什么？
+可点选项：推开木门（发出「我推开木门」）、留在原地。用户也可以直接打字。
+```
+
+没有 `prompt` 时只有第二行。`card` 见下一节。选项个数、类型或长度不合法时 `isError` 为 true，不带 `card`。超长文字直接拒绝，不截断。
+
 ## 卡片
 
 插件在 `tools/call` 的结果里加 `card`。主站再核对一遍，对不上就不画，文字仍然返回。
@@ -193,6 +220,30 @@ LICENSE                     MIT
 ```
 
 `alt` 会被收成一行并截到 80 字。路径里不能有空段、`.` 或 `..`。
+
+选项卡片让玩家点一句，主站就把对应文案当成玩家刚说的那句话发进当前对话。输入框一直可以打字，这张卡不暂停本轮。
+
+```json
+{
+  "type": "choice",
+  "prompt": "接下来你打算做什么？",
+  "options": [
+    { "label": "推开木门", "value": "我推开木门" },
+    { "label": "留在原地" }
+  ]
+}
+```
+
+| 字段 | 限制 |
+| --- | --- |
+| `prompt` | 可选。空白收成一行，最多 200 字。不写就不出现在卡片里 |
+| `options` | 必填，1–6 个。多了或少了都不画 |
+| `options[].label` | 必填。空白收成一行，最多 80 字 |
+| `options[].value` | 可选。空白收成一行，最多 200 字。不写，或和 `label` 一样时，点击发送 `label` |
+
+不合法时插件返回 `isError: true`，并且不带 `card`。主站还会再核对一遍：超限、缺 `label` 或类型不对时不画卡片，把这次工具结果标成失败，错误写在返回文字里，例如 `选项卡片无效：最多 6 个选项。` 不截断，也不抛异常。
+
+玩家点过之后，或后面又有了新的用户消息，按钮失效。同一轮里更早的选项卡同样失效。这和 `hb_ask_choice` 不是一回事：后者会暂停本轮等用户选完，选项卡不能禁止自由输入。
 
 ## 存档
 
@@ -264,6 +315,7 @@ printf '%s\n' \
   '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"roll_dice","arguments":{"notation":"2d6+3"}}}' \
   '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"show_scene","arguments":{"scene":"gate"}}}' \
   '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"read_scene","arguments":{"scene":"gate"}}}' \
+  '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"show_choices","arguments":{"prompt":"接下来你打算做什么？","options":[{"label":"推开木门","value":"我推开木门"},{"label":"留在原地"}]}}}' \
   | node server.mjs
 ```
 
@@ -277,10 +329,11 @@ printf '%s\n' \
   '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"roll_dice","arguments":{"notation":"1d20"}}}' \
   '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"show_scene","arguments":{"scene":"shrine"}}}' \
   '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"read_scene","arguments":{"scene":"cave"}}}' \
+  '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"show_choices","arguments":{"prompt":"接下来你打算做什么？","options":[{"label":"推开木门","value":"我推开木门"},{"label":"留在原地"}]}}}' \
   | python3 python-example/server.py
 ```
 
-主站同步时的自检只确认进程能起来，并且 `tools/list` 的名字集合和 `plugin.json` 一致，同时每个工具有非空说明和对象形式的 `inputSchema`。自检不负责把每个工具都调用一遍。上面的命令把三个工具都调用了。自检在服务器上跑在 srt 里；没有 `srt` 时，主站自己的测试会改走不进沙箱的直接启动。
+主站同步时的自检只确认进程能起来，并且 `tools/list` 的名字集合和 `plugin.json` 一致，同时每个工具有非空说明和对象形式的 `inputSchema`。自检不负责把每个工具都调用一遍。上面的命令把四个工具都调用了。自检在服务器上跑在 srt 里；没有 `srt` 时，主站自己的测试会改走不进沙箱的直接启动。
 
 ## 在后台添加
 
@@ -327,6 +380,10 @@ node bin/plugin.ts disable <id>
 使用这些工具：
 - 开场先调用 adventure__load_state。没有存档就从 gate 开始，HP 12，上限 12。
 - 进入一个场景时，先 adventure__read_scene，再 adventure__show_scene。讲述时用读到的原文，不要改写里面的事实。
+- 问玩家下一步做什么时，调用 adventure__show_choices，不要只在正文里列举选项。
+- label 用短动作，value 写成玩家会说的那一句。主站会把 value（没有则 label）当成玩家的原话发回来，按这句话继续冒险。
+- 玩家仍然可以自己打字。不要拒绝自由输入，也不要改用 hb_ask_choice。
+- 玩家已经点过或打过字之后，不要再为同一个问题发一张新的选项卡。
 - 玩家的行动有风险时调用 adventure__roll_dice。检定用 1d20，12 及以上成功。失败扣 2 点 HP，最低为 0；成功回复 1 点，不超过上限。把骰子结果告诉玩家。不要自己编点数。
 - 每次结算后立刻 adventure__save_state。参数 state 是整份存档，例如 {"scene":"cave","hp":10,"maxHp":12}。存档会整份替换，不要只传变化的字段。
 - HP 到 0 就结束这次冒险，并仍保存一次。
@@ -336,7 +393,7 @@ node bin/plugin.ts disable <id>
 
 ## Python 对照
 
-`python-example/` 用标准库实现同一份协议和同样的三个工具。骰子用 `secrets`。它带自己的 `plugin.json`（id 为 `adventure-py`）、`assets/` 和 `materials/`，可以单独用上面的 `python3` 命令自测。
+`python-example/` 用标准库实现同一份协议和同样的四个工具。骰子用 `secrets`。它带自己的 `plugin.json`（id 为 `adventure-py`）、`assets/` 和 `materials/`，可以单独用上面的 `python3` 命令自测。
 
 主站安装 `sophon08/hot-board-plugin-example` 时只认根目录的 `plugin.json`，运行时是 `node`，入口是 `server.mjs`。子目录里的清单不会被同步进去。
 
