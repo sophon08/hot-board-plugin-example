@@ -1,0 +1,1 @@
+# hot-board-plugin-example
