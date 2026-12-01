@@ -31,7 +31,17 @@ function roll(raw) {
   for (let i = 0; i < count; i += 1) rolls.push(randomInt(1, sides + 1));
   const total = rolls.reduce((sum, n) => sum + n, 0) + modifier;
   const notation = `${count}d${sides}${modifier === 0 ? "" : modifier > 0 ? `+${modifier}` : String(modifier)}`;
-  return { notation, rolls, modifier, total };
+  return { notation, rolls, modifier, total, sides };
+}
+
+/** 给模型看的结果。玩家听到的是口语，卡片里的 notation 仍是表达式。 */
+function spokenRoll(rolled) {
+  const count = rolled.rolls.length;
+  const head = count === 1 ? `掷了一个 ${rolled.sides} 面骰子` : `掷了 ${count} 个 ${rolled.sides} 面骰子`;
+  const body = `${head}，点数是 ${rolled.rolls.join("、")}`;
+  if (rolled.modifier === 0) return count === 1 ? `${body}。` : `${body}，合计 ${rolled.total}。`;
+  const adjust = rolled.modifier > 0 ? `再加 ${rolled.modifier}` : `再减 ${-rolled.modifier}`;
+  return `${body}，${adjust}，合计 ${rolled.total}。`;
 }
 
 function assetPath(raw) {
@@ -112,7 +122,7 @@ function showChoices(args) {
 const TOOLS = [
   {
     name: "roll_dice",
-    description: "用安全随机掷骰。notation 例如 1d20、2d6+3。面数只接受 4、6、8、10、12、20、100。",
+    description: "用安全随机掷骰，并返回骰子卡片。notation 填表达式，例如 1d20、2d6+3，面数只接受 4、6、8、10、12、20、100。返回文字用口语。对玩家说「掷一个 20 面骰子」，不要说 1d20、d20 或 NdM。",
     inputSchema: {
       type: "object",
       properties: {
@@ -177,11 +187,10 @@ function call(name, args) {
   if (name === "roll_dice") {
     const rolled = roll(args?.notation);
     if (!rolled) {
-      return { isError: true, text: "notation 无法识别。请用 NdM、NdM+K 或 NdM-K，N 为 1–20，M 为 4、6、8、10、12、20、100，修正值为 -100–100。" };
+      return { isError: true, text: "notation 无法识别。写成 1d20、2d6+3 或 1d20-1：颗数 1–20，面数只能是 4、6、8、10、12、20、100，修正值 -100–100。" };
     }
-    const mod = rolled.modifier === 0 ? "" : rolled.modifier > 0 ? `，修正 +${rolled.modifier}` : `，修正 ${rolled.modifier}`;
     return {
-      text: `${rolled.notation} 掷出 ${rolled.rolls.join("、")}，合计 ${rolled.total}${mod}。`,
+      text: spokenRoll(rolled),
       card: { type: "dice", notation: rolled.notation, rolls: rolled.rolls, modifier: rolled.modifier, total: rolled.total },
     };
   }

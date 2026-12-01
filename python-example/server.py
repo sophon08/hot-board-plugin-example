@@ -35,7 +35,20 @@ def roll(raw):
     rolls = [secrets.randbelow(sides) + 1 for _ in range(count)]
     total = sum(rolls) + modifier
     notation = f"{count}d{sides}" + ("" if modifier == 0 else f"{modifier:+d}")
-    return {"notation": notation, "rolls": rolls, "modifier": modifier, "total": total}
+    return {"notation": notation, "rolls": rolls, "modifier": modifier, "total": total, "sides": sides}
+
+
+def spoken_roll(rolled):
+    """给模型看的结果。玩家听到的是口语，卡片里的 notation 仍是表达式。"""
+    count = len(rolled["rolls"])
+    sides = rolled["sides"]
+    head = f"掷了一个 {sides} 面骰子" if count == 1 else f"掷了 {count} 个 {sides} 面骰子"
+    body = f"{head}，点数是 {'、'.join(str(n) for n in rolled['rolls'])}"
+    modifier = rolled["modifier"]
+    if modifier == 0:
+        return f"{body}。" if count == 1 else f"{body}，合计 {rolled['total']}。"
+    adjust = f"再加 {modifier}" if modifier > 0 else f"再减 {-modifier}"
+    return f"{body}，{adjust}，合计 {rolled['total']}。"
 
 
 def asset_path(raw):
@@ -127,7 +140,7 @@ def show_choices(args):
 TOOLS = [
     {
         "name": "roll_dice",
-        "description": "用安全随机掷骰。notation 例如 1d20、2d6+3。面数只接受 4、6、8、10、12、20、100。",
+        "description": "用安全随机掷骰，并返回骰子卡片。notation 填表达式，例如 1d20、2d6+3，面数只接受 4、6、8、10、12、20、100。返回文字用口语。对玩家说「掷一个 20 面骰子」，不要说 1d20、d20 或 NdM。",
         "inputSchema": {
             "type": "object",
             "properties": {"notation": {"type": "string", "description": "骰子表达式，如 1d20 或 2d6+3"}},
@@ -202,17 +215,17 @@ def call(name, args):
         if not rolled:
             return {
                 "isError": True,
-                "text": "notation 无法识别。请用 NdM、NdM+K 或 NdM-K，N 为 1–20，M 为 4、6、8、10、12、20、100，修正值为 -100–100。",
+                "text": "notation 无法识别。写成 1d20、2d6+3 或 1d20-1：颗数 1–20，面数只能是 4、6、8、10、12、20、100，修正值 -100–100。",
             }
-        mod = ""
-        if rolled["modifier"] > 0:
-            mod = f"，修正 +{rolled['modifier']}"
-        elif rolled["modifier"] < 0:
-            mod = f"，修正 {rolled['modifier']}"
-        faces = "、".join(str(n) for n in rolled["rolls"])
         return {
-            "text": f"{rolled['notation']} 掷出 {faces}，合计 {rolled['total']}{mod}。",
-            "card": {"type": "dice", **rolled},
+            "text": spoken_roll(rolled),
+            "card": {
+                "type": "dice",
+                "notation": rolled["notation"],
+                "rolls": rolled["rolls"],
+                "modifier": rolled["modifier"],
+                "total": rolled["total"],
+            },
         }
     if name == "show_scene":
         scene = scene_of(args.get("scene"))
