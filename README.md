@@ -86,7 +86,7 @@ LICENSE                     MIT
 
 ```json
 {"jsonrpc":"2.0","id":2,"result":{"tools":[
-  {"name":"roll_dice","description":"用安全随机掷骰。notation 例如 1d20、2d6+3。面数只接受 4、6、8、10、12、20、100。","inputSchema":{"type":"object","properties":{"notation":{"type":"string","description":"骰子表达式，如 1d20 或 2d6+3"}},"required":["notation"],"additionalProperties":false}},
+  {"name":"roll_dice","description":"用安全随机掷骰，并返回骰子卡片。notation 填表达式，例如 1d20、2d6+3，面数只接受 4、6、8、10、12、20、100。返回文字用口语。对玩家说「掷一个 20 面骰子」，不要说 1d20、d20 或 NdM。","inputSchema":{"type":"object","properties":{"notation":{"type":"string","description":"骰子表达式，如 1d20 或 2d6+3"}},"required":["notation"],"additionalProperties":false}},
   {"name":"show_scene","description":"按场景 id 显示预制图片。可用 gate（村口石门）、cave（山腰洞窟）、shrine（林间神社）。","inputSchema":{"type":"object","properties":{"scene":{"type":"string","enum":["gate","cave","shrine"],"description":"场景 id：gate、cave、shrine"}},"required":["scene"],"additionalProperties":false}},
   {"name":"read_scene","description":"按场景 id 读取一段场景文字。可用 gate（村口石门）、cave（山腰洞窟）、shrine（林间神社）。","inputSchema":{"type":"object","properties":{"scene":{"type":"string","enum":["gate","cave","shrine"],"description":"场景 id：gate、cave、shrine"}},"required":["scene"],"additionalProperties":false}},
   {"name":"show_choices","description":"把一组可点选项交给用户。用户仍可自己打字。label 是按钮文字，value 是点下去发出的那句话；不写 value 就发 label。","inputSchema":{"type":"object","properties":{"prompt":{"type":"string","description":"可选提示，例如：接下来你打算做什么？"},"options":{"type":"array","description":"1–6 个选项。每项 label 必填，value 可选。","items":{"type":"object","properties":{"label":{"type":"string","description":"按钮文字，最多 80 字"},"value":{"type":"string","description":"点下去发出的用户消息，最多 200 字。不写就发 label"}},"required":["label"],"additionalProperties":false}}},"required":["options"],"additionalProperties":false}}
@@ -104,7 +104,7 @@ LICENSE                     MIT
 响应（点数每次不同，下面只说明形状）：
 
 ```json
-{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"2d6+3 掷出 4、5，合计 12，修正 +3。"}],"isError":false,"card":{"type":"dice","notation":"2d6+3","rolls":[4,5],"modifier":3,"total":12}}}
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"掷了 2 个 6 面骰子，点数是 4、5，再加 3，合计 12。"}],"isError":false,"card":{"type":"dice","notation":"2d6+3","rolls":[4,5],"modifier":3,"total":12}}}
 ```
 
 参数不合法时仍返回 `result`，用 `isError: true`，不带 `card`：
@@ -131,9 +131,9 @@ LICENSE                     MIT
 
 | 参数 | 类型 | 说明 |
 | --- | --- | --- |
-| `notation` | string，必填 | `NdM`、`NdM+K` 或 `NdM-K`。空格会去掉。`N` 为 1–20，`M` 只能是 4、6、8、10、12、20、100，`K` 为 -100–100 |
+| `notation` | string，必填 | `NdM`、`NdM+K` 或 `NdM-K`。空格会去掉。`N` 为 1–20，`M` 只能是 4、6、8、10、12、20、100，`K` 为 -100–100。这只是调用参数，不要原样说给玩家 |
 
-返回的文本形如 `2d6+3 掷出 4、5，合计 12，修正 +3。` 没有修正值时不写「修正」。`card` 见下一节。无法识别时 `isError` 为 true，说明允许的写法。
+返回给模型的文字用口语，不写 NdM。两颗 6 面再加 3：`掷了 2 个 6 面骰子，点数是 4、5，再加 3，合计 12。` 一颗且没有修正时不写合计，例如 `掷了一个 20 面骰子，点数是 14。` 修正为负时写「再减」。`card` 见下一节，主站凭它画出骰子。无法识别时 `isError` 为 true，说明允许的写法。
 
 ### `show_scene`（`adventure__show_scene`）
 
@@ -384,7 +384,8 @@ node bin/plugin.ts disable <id>
 - label 用短动作，value 写成玩家会说的那一句。主站会把 value（没有则 label）当成玩家的原话发回来，按这句话继续冒险。
 - 玩家仍然可以自己打字。不要拒绝自由输入，也不要改用 hb_ask_choice。
 - 玩家已经点过或打过字之后，不要再为同一个问题发一张新的选项卡。
-- 玩家的行动有风险时调用 adventure__roll_dice。检定用 1d20，12 及以上成功。失败扣 2 点 HP，最低为 0；成功回复 1 点，不超过上限。把骰子结果告诉玩家。不要自己编点数。
+- 玩家的行动有风险时调用 adventure__roll_dice。掷一个 20 面骰子，需要 12 点以上才成功。调用时 notation 仍写 1d20。失败扣 2 点 HP，最低为 0；成功回复 1 点，不超过上限。按工具返回的口语把点数告诉玩家。不要自己编点数。
+- 向玩家描述掷骰时用口语，不出现 NdM 记法，也不要说「1d20」「d20」或「检定」。
 - 每次结算后立刻 adventure__save_state。参数 state 是整份存档，例如 {"scene":"cave","hp":10,"maxHp":12}。存档会整份替换，不要只传变化的字段。
 - HP 到 0 就结束这次冒险，并仍保存一次。
 
