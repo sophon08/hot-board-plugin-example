@@ -78,6 +78,52 @@ def read_material(scene_id):
     return text[:4000] if text else None
 
 
+CHOICE_OPTIONS = 6
+CHOICE_LABEL = 80
+CHOICE_VALUE = 200
+CHOICE_PROMPT = 200
+
+
+def one_line(raw, limit):
+    if not isinstance(raw, str):
+        return None
+    text = " ".join(raw.split())
+    if not text or len(text) > limit:
+        return None
+    return text
+
+
+def show_choices(args):
+    args = args or {}
+    options = args.get("options")
+    if not isinstance(options, list) or not 1 <= len(options) <= CHOICE_OPTIONS:
+        return {"isError": True, "text": f"选项需要 1–{CHOICE_OPTIONS} 个。"}
+    prompt = ""
+    if args.get("prompt") not in (None, ""):
+        prompt = one_line(args.get("prompt"), CHOICE_PROMPT)
+        if not prompt:
+            return {"isError": True, "text": f"prompt 需要是不超过 {CHOICE_PROMPT} 字的文字。"}
+    cleaned = []
+    for index, item in enumerate(options, start=1):
+        if not isinstance(item, dict):
+            return {"isError": True, "text": f"第 {index} 个选项必须是对象。"}
+        label = one_line(item.get("label"), CHOICE_LABEL)
+        if not label:
+            return {"isError": True, "text": f"第 {index} 个选项的 label 必填，且不超过 {CHOICE_LABEL} 字。"}
+        row = {"label": label}
+        if item.get("value") not in (None, ""):
+            value = one_line(item.get("value"), CHOICE_VALUE)
+            if not value:
+                return {"isError": True, "text": f"第 {index} 个选项的 value 需要是不超过 {CHOICE_VALUE} 字的文字。"}
+            if value != label:
+                row["value"] = value
+        cleaned.append(row)
+    card = {"type": "choice", "prompt": prompt, "options": cleaned} if prompt else {"type": "choice", "options": cleaned}
+    head = f"{prompt}\n" if prompt else ""
+    lines = [f"{opt['label']}（发出「{opt['value']}」）" if opt.get("value") else opt["label"] for opt in cleaned]
+    return {"text": f"{head}可点选项：{'、'.join(lines)}。用户也可以直接打字。", "card": card}
+
+
 TOOLS = [
     {
         "name": "roll_dice",
@@ -118,6 +164,31 @@ TOOLS = [
                 }
             },
             "required": ["scene"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "show_choices",
+        "description": "把一组可点选项交给用户。用户仍可自己打字。label 是按钮文字，value 是点下去发出的那句话；不写 value 就发 label。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "prompt": {"type": "string", "description": "可选提示，例如：接下来你打算做什么？"},
+                "options": {
+                    "type": "array",
+                    "description": "1–6 个选项。每项 label 必填，value 可选。",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "label": {"type": "string", "description": "按钮文字，最多 80 字"},
+                            "value": {"type": "string", "description": "点下去发出的用户消息，最多 200 字。不写就发 label"},
+                        },
+                        "required": ["label"],
+                        "additionalProperties": False,
+                    },
+                },
+            },
+            "required": ["options"],
             "additionalProperties": False,
         },
     },
@@ -162,6 +233,8 @@ def call(name, args):
         if not text:
             return {"isError": True, "text": "没有这段场景文字。"}
         return {"text": text}
+    if name == "show_choices":
+        return show_choices(args)
     return {"isError": True, "text": f"未知工具 {name}"}
 
 

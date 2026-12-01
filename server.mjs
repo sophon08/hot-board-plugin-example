@@ -65,6 +65,50 @@ function readMaterial(id) {
   return text ? text.slice(0, 4000) : null;
 }
 
+const CHOICE_OPTIONS = 6;
+const CHOICE_LABEL = 80;
+const CHOICE_VALUE = 200;
+const CHOICE_PROMPT = 200;
+
+function oneLine(raw, max) {
+  if (typeof raw !== "string") return null;
+  const text = raw.replace(/\s+/g, " ").trim();
+  if (!text || text.length > max) return null;
+  return text;
+}
+
+function showChoices(args) {
+  const options = args?.options;
+  if (!Array.isArray(options) || options.length < 1 || options.length > CHOICE_OPTIONS) {
+    return { isError: true, text: `选项需要 1–${CHOICE_OPTIONS} 个。` };
+  }
+  let prompt = "";
+  if (args?.prompt != null && args.prompt !== "") {
+    prompt = oneLine(args.prompt, CHOICE_PROMPT);
+    if (!prompt) return { isError: true, text: `prompt 需要是不超过 ${CHOICE_PROMPT} 字的文字。` };
+  }
+  const cleaned = [];
+  for (let i = 0; i < options.length; i += 1) {
+    const item = options[i];
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      return { isError: true, text: `第 ${i + 1} 个选项必须是对象。` };
+    }
+    const label = oneLine(item.label, CHOICE_LABEL);
+    if (!label) return { isError: true, text: `第 ${i + 1} 个选项的 label 必填，且不超过 ${CHOICE_LABEL} 字。` };
+    const row = { label };
+    if (item.value != null && item.value !== "") {
+      const value = oneLine(item.value, CHOICE_VALUE);
+      if (!value) return { isError: true, text: `第 ${i + 1} 个选项的 value 需要是不超过 ${CHOICE_VALUE} 字的文字。` };
+      if (value !== label) row.value = value;
+    }
+    cleaned.push(row);
+  }
+  const card = prompt ? { type: "choice", prompt, options: cleaned } : { type: "choice", options: cleaned };
+  const head = prompt ? `${prompt}\n` : "";
+  const lines = cleaned.map((opt) => (opt.value ? `${opt.label}（发出「${opt.value}」）` : opt.label));
+  return { text: `${head}可点选项：${lines.join("、")}。用户也可以直接打字。`, card };
+}
+
 const TOOLS = [
   {
     name: "roll_dice",
@@ -102,6 +146,31 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: "show_choices",
+    description: "把一组可点选项交给用户。用户仍可自己打字。label 是按钮文字，value 是点下去发出的那句话；不写 value 就发 label。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        prompt: { type: "string", description: "可选提示，例如：接下来你打算做什么？" },
+        options: {
+          type: "array",
+          description: "1–6 个选项。每项 label 必填，value 可选。",
+          items: {
+            type: "object",
+            properties: {
+              label: { type: "string", description: "按钮文字，最多 80 字" },
+              value: { type: "string", description: "点下去发出的用户消息，最多 200 字。不写就发 label" },
+            },
+            required: ["label"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["options"],
+      additionalProperties: false,
+    },
+  },
 ];
 
 function call(name, args) {
@@ -130,6 +199,7 @@ function call(name, args) {
     if (!text) return { isError: true, text: "没有这段场景文字。" };
     return { text };
   }
+  if (name === "show_choices") return showChoices(args);
   return { isError: true, text: `未知工具 ${name}` };
 }
 
